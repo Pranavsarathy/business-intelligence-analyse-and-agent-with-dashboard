@@ -30,17 +30,19 @@ export interface TableDefinition {
   fields: EnhancedField[];
 }
 
+export interface DesktopState {
   // AI Assistant state
   aiPanelOpen: boolean;
   setAiPanelOpen: (open: boolean) => void;
   aiConversation: { role: 'user' | 'assistant'; content: string; timestamp: string }[];
   addAiMessage: (msg: { role: 'user' | 'assistant'; content: string }) => void;
+  clearAiConversation: () => void;
   aiRunning: boolean;
   setAiRunning: (running: boolean) => void;
   aiStatusMessage: string;
   setAiStatusMessage: (msg: string) => void;
   // Execute AI actions
-  executeAiActions: (actions: any[]) => void;
+  executeAiActions: (actions: any[]) => Promise<void>;
   currentView: DesktopView;
   setCurrentView: (view: DesktopView) => void;
 
@@ -211,6 +213,72 @@ const DEFAULT_SAMPLE_VISUALS: VisualTile[] = [
 ];
 
 export const useDesktopStore = create<DesktopState>((set, get) => ({
+  aiPanelOpen: false,
+  setAiPanelOpen: (open) => set({ aiPanelOpen: open }),
+  aiConversation: [],
+  addAiMessage: (msg) =>
+    set((state) => ({
+      aiConversation: [
+        ...state.aiConversation,
+        { ...msg, timestamp: new Date().toISOString() },
+      ],
+    })),
+  clearAiConversation: () => set({ aiConversation: [] }),
+  aiRunning: false,
+  setAiRunning: (running) => set({ aiRunning: running }),
+  aiStatusMessage: '',
+  setAiStatusMessage: (msg) => set({ aiStatusMessage: msg }),
+  executeAiActions: async (actions) => {
+    const store = get();
+    for (const act of actions || []) {
+      const actionName = act?.action || act?.type;
+      store.setAiStatusMessage(`Executing ${actionName || 'action'}...`);
+      switch (actionName) {
+        case 'addVisual':
+        case 'createChart':
+          store.addVisual(act.visualType || act.chartType || act.type || 'bar');
+          break;
+        case 'changeVisualType':
+          store.changeVisualType(act.visualType || act.type || 'bar');
+          break;
+        case 'removeVisual':
+        case 'deleteChart':
+          if (act.id) store.removeVisual(act.id);
+          break;
+        case 'updateVisual':
+        case 'updateChart':
+          if (act.id && act.updates) store.updateVisual(act.id, act.updates);
+          break;
+        case 'setCanvasTheme':
+        case 'changeTheme':
+          store.setCanvasTheme(act.theme || 'default');
+          break;
+        case 'loadSampleDashboard':
+        case 'createDashboard':
+          store.loadSampleDashboard(act.table);
+          break;
+        case 'addCustomMeasure':
+        case 'createMeasure':
+          if (act.name && act.formula) {
+            store.addCustomMeasure(act.name, act.formula, act.table || store.selectedTable);
+          }
+          break;
+        case 'undo':
+          store.undo();
+          break;
+        case 'redo':
+          store.redo();
+          break;
+        case 'clearCanvas':
+          store.clearCanvas();
+          break;
+        default:
+          break;
+      }
+    }
+    store.setAiStatusMessage('');
+  },
+
   currentView: 'report',
   setCurrentView: (view) => set({ currentView: view }),
 

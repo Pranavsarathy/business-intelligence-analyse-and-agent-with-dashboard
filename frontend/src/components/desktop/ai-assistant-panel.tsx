@@ -1,79 +1,117 @@
-// AI Assistant Panel Component
-import React, { useState } from "react";
-import { observer } from "mobx-react-lite";
-import { useDesktopStore } from "../../stores/desktop-store";
+'use client';
 
-const AiAssistantPanel: React.FC = observer(() => {
-  const store = useDesktopStore();
-  const [input, setInput] = useState("");
+import React, { useState } from 'react';
+import { useDesktopStore } from '@/stores/desktop-store';
+import api from '@/lib/api';
+
+const AiAssistantPanel: React.FC = () => {
+  const {
+    aiPanelOpen,
+    setAiPanelOpen,
+    aiConversation,
+    addAiMessage,
+    clearAiConversation,
+    aiRunning,
+    setAiRunning,
+    aiStatusMessage,
+    setAiStatusMessage,
+    executeAiActions,
+  } = useDesktopStore();
+  const [input, setInput] = useState('');
 
   const handleSend = async () => {
-    if (!input.trim()) return;
-    // Append user message
-    store.addAiMessage({ role: "user", content: input });
-    setInput("");
-    store.setAiRunning(true);
-    store.setAiStatusMessage("Thinking…");
+    const prompt = input.trim();
+    if (!prompt || aiRunning) return;
+
+    addAiMessage({ role: 'user', content: prompt });
+    setInput('');
+    setAiRunning(true);
+    setAiStatusMessage('Thinking...');
     try {
-      const resp = await fetch(`${store.apiBaseUrl}/api/ai/execute`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: input, history: store.aiConversation }),
+      const resp = await api.post('/api/ai/execute', {
+        prompt,
+        history: aiConversation,
       });
-      const data = await resp.json();
-      store.addAiMessage({ role: "assistant", content: data.content });
-      if (Array.isArray(data.actions)) {
-        await store.executeAiActions(data.actions);
+      const data = resp.data;
+      if (data?.content) {
+        addAiMessage({ role: 'assistant', content: data.content });
       }
-    } catch (e) {
-      store.addAiMessage({ role: "assistant", content: "Error communicating with AI backend." });
+      if (Array.isArray(data?.actions)) {
+        await executeAiActions(data.actions);
+      }
+    } catch {
+      addAiMessage({
+        role: 'assistant',
+        content: 'Error communicating with AI backend.',
+      });
     } finally {
-      store.setAiRunning(false);
-      store.setAiStatusMessage("");
+      setAiRunning(false);
+      setAiStatusMessage('');
     }
   };
 
-  const handleClear = () => store.clearAiConversation();
+  const handleClear = () => clearAiConversation();
   const handleStop = () => {
-    store.setAiRunning(false);
-    store.setAiStatusMessage("Execution stopped by user.");
+    setAiRunning(false);
+    setAiStatusMessage('Execution stopped by user.');
   };
 
-  if (!store.aiPanelOpen) return null;
+  if (!aiPanelOpen) return null;
 
   return (
-    <div className="fixed right-0 top-0 h-full w-96 bg-white shadow-lg flex flex-col z-50">
-      <div className="flex items-center justify-between p-2 border-b">
-        <h3 className="text-lg font-medium">AI Assistant</h3>
+    <div className="fixed right-0 top-0 h-full w-96 bg-white dark:bg-[#252423] shadow-lg flex flex-col z-50 border-l border-[#e1dfdd] dark:border-[#323130]">
+      <div className="flex items-center justify-between p-3 border-b border-[#e1dfdd] dark:border-[#323130]">
+        <h3 className="text-sm font-semibold">AI Assistant</h3>
         <div className="flex space-x-2">
-          <button onClick={handleClear} title="Clear" className="text-sm text-gray-600">✖️</button>
-          <button onClick={handleStop} title="Stop" className="text-sm text-gray-600">⏹️</button>
-          <button onClick={() => store.setAiPanelOpen(false)} title="Close" className="text-sm text-gray-600">❌</button>
+          <button onClick={handleClear} title="Clear" className="text-xs px-1.5 py-0.5 rounded hover:bg-black/5">
+            Clear
+          </button>
+          <button onClick={handleStop} title="Stop" className="text-xs px-1.5 py-0.5 rounded hover:bg-black/5">
+            Stop
+          </button>
+          <button onClick={() => setAiPanelOpen(false)} title="Close" className="text-xs px-1.5 py-0.5 rounded hover:bg-black/5">
+            ✕
+          </button>
         </div>
       </div>
-      <div className="flex-1 overflow-y-auto p-2">
-        {store.aiConversation.map((msg, i) => (
-          <div key={i} className={msg.role === "assistant" ? "text-blue-700" : "text-gray-800"}>
-            <strong>{msg.role === "assistant" ? "AI" : "You"}:</strong> {msg.content}
+      <div className="flex-1 overflow-y-auto p-3 space-y-2 text-xs">
+        {aiConversation.map((msg, i) => (
+          <div
+            key={i}
+            className={
+              msg.role === 'assistant'
+                ? 'text-blue-700 dark:text-blue-300 bg-blue-50/60 dark:bg-blue-950/30 p-2 rounded'
+                : 'text-gray-800 dark:text-gray-100 bg-gray-100 dark:bg-white/5 p-2 rounded'
+            }
+          >
+            <strong>{msg.role === 'assistant' ? 'AI' : 'You'}:</strong> {msg.content}
           </div>
         ))}
       </div>
-      {store.aiRunning && (
-        <div className="p-1 text-sm text-green-600">{store.aiStatusMessage || "Processing…"}</div>
+      {aiRunning && (
+        <div className="px-3 py-1 text-xs text-emerald-600">{aiStatusMessage || 'Processing...'}</div>
       )}
-      <div className="p-2 border-t flex">
+      <div className="p-2 border-t border-[#e1dfdd] dark:border-[#323130] flex gap-2">
         <input
           type="text"
-          className="flex-1 border rounded p-1 mr-2"
+          className="flex-1 border rounded px-2 py-1 text-xs bg-transparent"
           placeholder="Ask the AI..."
           value={input}
-          onChange={e => setInput(e.target.value)}
-          onKeyDown={e => { if (e.key === "Enter") handleSend(); }}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') handleSend();
+          }}
         />
-        <button onClick={handleSend} className="bg-blue-500 text-white px-3 rounded" disabled={store.aiRunning}>Send</button>
+        <button
+          onClick={handleSend}
+          className="bg-blue-600 text-white px-3 py-1 rounded text-xs disabled:opacity-50"
+          disabled={aiRunning}
+        >
+          Send
+        </button>
       </div>
     </div>
   );
-});
+};
 
 export default AiAssistantPanel;
