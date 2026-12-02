@@ -1,7 +1,12 @@
 import os
-from typing import List
+from typing import List, Optional
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_IS_VERCEL = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"))
+_DEFAULT_DB_URL = "sqlite:////tmp/visualiq.db" if _IS_VERCEL else "sqlite:///./data/visualiq.db"
+_DEFAULT_DUCKDB_PATH = "/tmp/visualiq.duckdb" if _IS_VERCEL else "./data/visualiq.duckdb"
+_DEFAULT_UPLOAD_DIR = "/tmp/uploads" if _IS_VERCEL else "./uploads"
 
 
 class Settings(BaseSettings):
@@ -16,7 +21,7 @@ class Settings(BaseSettings):
 
     # Database & Storage
     DATABASE_URL: str = Field(
-        default="sqlite:///./data/visualiq.db",
+        default=_DEFAULT_DB_URL,
         description="SQLAlchemy database connection URL (use postgresql:// for production)",
     )
     REDIS_URL: str = Field(
@@ -24,11 +29,11 @@ class Settings(BaseSettings):
         description="Redis connection URL",
     )
     DUCKDB_PATH: str = Field(
-        default="./data/visualiq.duckdb",
+        default=_DEFAULT_DUCKDB_PATH,
         description="Path to local DuckDB analytics database file",
     )
     UPLOAD_DIR: str = Field(
-        default="./uploads",
+        default=_DEFAULT_UPLOAD_DIR,
         description="Local directory for file uploads",
     )
     MAX_UPLOAD_SIZE_MB: int = Field(

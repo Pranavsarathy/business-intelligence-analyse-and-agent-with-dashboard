@@ -58,7 +58,14 @@ class DataService:
             elif ext == "json":
                 df = pd.read_json(file_path)
             elif ext == "parquet":
-                df = pd.read_parquet(file_path)
+                norm_path = os.path.abspath(file_path).replace("\\", "/")
+                conn = duckdb_manager.get_connection()
+                with duckdb_manager._lock:
+                    cur = conn.cursor()
+                    try:
+                        df = cur.execute(f"SELECT * FROM read_parquet('{norm_path}')").df()
+                    finally:
+                        cur.close()
             else:
                 raise ValueError(f"Unsupported file format: {file_type}")
 
@@ -175,7 +182,18 @@ class DataService:
         for col in clean_df.columns:
             if clean_df[col].dtype == "object":
                 clean_df[col] = clean_df[col].astype(str).replace({"nan": None, "None": None})
-        clean_df.to_parquet(output_path, engine="pyarrow", index=False)
+        norm_out = os.path.abspath(output_path).replace("\\", "/")
+        conn = duckdb_manager.get_connection()
+        with duckdb_manager._lock:
+            cur = conn.cursor()
+            try:
+                cur.register("_tmp_parquet_df", clean_df)
+                try:
+                    cur.execute(f"COPY _tmp_parquet_df TO '{norm_out}' (FORMAT PARQUET);")
+                finally:
+                    cur.unregister("_tmp_parquet_df")
+            finally:
+                cur.close()
         return output_path
 
     @staticmethod

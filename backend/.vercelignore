@@ -1,0 +1,13 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+data/
+uploads/
+*.duckdb
+*.duckdb.wal
+*.db
+.env
+.env.*
+!.env.example

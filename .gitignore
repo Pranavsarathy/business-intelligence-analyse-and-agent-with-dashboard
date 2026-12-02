@@ -52,3 +52,6 @@ logs/
 
 # Builds
 *.tgz
+
+# Vercel
+.vercel
