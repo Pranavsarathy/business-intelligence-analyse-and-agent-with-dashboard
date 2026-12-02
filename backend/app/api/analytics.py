@@ -308,7 +308,18 @@ def build_dynamic_table_summary(
     "/dashboard-summary",
     summary="Get aggregated metrics and chart series for Executive Sales Dashboard",
 )
-
+def get_dashboard_summary(
+    table_name: Optional[str] = None,
+    dataset_id: Optional[str] = None,
+    region: Optional[str] = None,
+    category: Optional[str] = None,
+    customer_segment: Optional[str] = None,
+    current_user: Optional[User] = Depends(get_optional_current_user),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """Return full aggregated dashboard metrics and chart series for the active dataset."""
+    resolved_table = resolve_table_name(table_name, dataset_id, db)
+    return build_dynamic_table_summary(resolved_table, region, category, customer_segment)
 
 
 # -------------------------------------------------------------

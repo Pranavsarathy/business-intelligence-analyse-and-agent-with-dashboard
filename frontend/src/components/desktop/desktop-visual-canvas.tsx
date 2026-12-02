@@ -117,7 +117,13 @@ export function DesktopVisualCanvas() {
     staleTime: 60000,
   });
 
-  const kpis = data?.kpis ?? null;
+  const kpis = data?.kpis ?? {
+    total_revenue: 0,
+    total_profit: 0,
+    total_orders: 0,
+    avg_order_value: 0,
+    profit_margin_pct: 0,
+  };
 
   const monthlyTrend = data?.monthly_trend || [];
   const categoryBreakdown = data?.category_breakdown || [];
@@ -491,7 +497,7 @@ export function DesktopVisualCanvas() {
 
         <div className="flex items-center gap-3">
           <span className="text-[11px] text-[#8a8886] font-mono">
-            {visuals.length} Visuals Active • {selectedTable} ({kpis.total_orders.toLocaleString()} rows)
+            {visuals.length} Visuals Active • {selectedTable} ({(Number(kpis?.total_orders) || 0).toLocaleString()} rows)
           </span>
           <button
             onClick={() => refetch()}

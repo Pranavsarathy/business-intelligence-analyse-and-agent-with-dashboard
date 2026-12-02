@@ -55,7 +55,8 @@ export function DesktopVisionInspector({ isOpen, onClose }: DesktopVisionInspect
       formData.append('file', file);
       formData.append('confidence_threshold', '0.65');
 
-      const res = await fetch('http://localhost:8000/api/vision/recognize-icons', {
+      const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+      const res = await fetch(`${apiBase}/api/vision/recognize-icons`, {
         method: 'POST',
         body: formData,
       });
